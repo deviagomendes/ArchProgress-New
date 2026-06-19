@@ -1,0 +1,212 @@
+schema: spec-driven
+
+context: |
+  Projeto: ArchProgress
+
+  O ArchProgress é uma plataforma SaaS B2B para escritórios de arquitetura e engenharia acompanharem a execução de projetos/obras com transparência para o cliente.
+
+  Decisão principal de negócio:
+  - Projeto e obra são uma única entidade.
+  - Não existe fluxo de "converter projeto em obra".
+  - Ao cadastrar um projeto, ele já pode conter briefing, etapas, progresso, arquivos, diário de obra, pendências e portal do cliente.
+  - O status "rascunho" representa um projeto cadastrado antes do início real da execução.
+  - O status "em andamento" começa quando existe progresso registrado nas etapas.
+
+  Stack técnica:
+  - Next.js com App Router
+  - TypeScript
+  - React
+  - Tailwind CSS
+  - shadcn/ui
+  - Estrutura inicial baseada no template:
+    https://github.com/arhamkhnz/next-shadcn-admin-dashboard-baseui
+  - Better Auth para autenticação
+  - Prisma ORM na versão mais recente
+  - Neon DB como PostgreSQL serverless
+  - Vercel Blob para imagens, fotos, PDFs e anexos
+  - Zod para validação de entrada
+  - Server Actions e/ou Route Handlers para operações backend
+  - Deploy esperado na Vercel
+
+  Arquitetura:
+  - Aplicação fullstack em Next.js.
+  - Não usar backend separado no MVP.
+  - Não usar RLS no MVP.
+  - O isolamento multi-tenant deve ser garantido pela aplicação com guardrails fortes.
+  - Todas as tabelas de negócio devem possuir tenantId obrigatório.
+  - O tenantId nunca deve vir do frontend.
+  - O tenantId deve ser resolvido no servidor a partir da sessão autenticada e do contexto ativo do usuário.
+  - Evitar queries Prisma espalhadas pela aplicação.
+  - Centralizar acesso ao banco em repositories/services por domínio.
+  - Toda query de negócio deve filtrar obrigatoriamente por tenantId.
+  - Testes devem validar que dados de um tenant nunca vazam para outro tenant.
+  - Cuidado com cache do Next.js: dados autenticados e multi-tenant não devem usar cache compartilhado inseguro.
+
+  Autenticação e autorização:
+  - Better Auth gerencia usuários, sessões, contas e verificações.
+  - Não criar autenticação paralela para clientes.
+  - Todo usuário autenticável deve ser tratado como User do Better Auth.
+  - A diferença de acesso deve estar no domínio:
+    - Membership: usuário interno do escritório.
+    - ClientProfile: cliente que acessa o portal.
+  - Rotas administrativas exigem Membership ativa.
+  - Rotas do portal exigem ClientProfile ativo.
+  - Clientes não podem acessar o sistema administrativo.
+  - Usuários internos não devem acessar dados de tenants aos quais não pertencem.
+
+  Perfis:
+  - Admin: gerencia usuários internos, clientes, projetos e configurações.
+  - User/Colaborador: acessa apenas projetos nos quais é membro.
+  - Client/Cliente: acessa apenas o portal e somente projetos vinculados ao seu perfil.
+
+  Módulos principais:
+  - Autenticação e convites
+  - Multi-tenancy
+  - Clientes
+  - Projetos unificados
+  - Etapas
+  - Checklist de etapas
+  - Diário de obra
+  - Fotos do diário
+  - Pendências
+  - Arquivos/anexos
+  - Portal do cliente
+  - Dashboard interno
+
+  Regras de negócio importantes:
+  - Somente admin pode criar e excluir projetos.
+  - Colaboradores só acessam projetos nos quais foram adicionados como membros.
+  - Cliente só acessa projetos explicitamente vinculados ao seu perfil.
+  - Diário de obra pode ter visibilidade "internal" ou "portal".
+  - Pendências podem ter visibilidade "internal" ou "portal".
+  - Cliente só vê registros marcados como "portal".
+  - Etapas são sempre visíveis ao cliente em nível de status e progresso.
+  - Progresso do projeto é calculado a partir das etapas.
+  - No MVP, o progresso pode ser média simples das etapas.
+  - No futuro, pode existir progresso ponderado por peso da etapa.
+  - Exclusão física deve ser evitada quando prejudicar histórico; preferir status, revogação ou soft delete quando fizer sentido.
+  - Revogar usuário ou cliente não deve apagar histórico já produzido.
+
+  Convenções de código:
+  - Usar TypeScript estrito.
+  - Usar nomes em inglês para código, models, arquivos e funções.
+  - Usar textos de interface em português do Brasil.
+  - Usar componentes do shadcn/ui sempre que possível.
+  - Manter padrão visual limpo, moderno e próximo de Linear/Notion.
+  - Priorizar componentes reutilizáveis.
+  - Separar domínio por features.
+  - Evitar lógica de negócio dentro de componentes React.
+  - Validar inputs com Zod antes de executar operações.
+  - Retornar erros claros e seguros, sem expor detalhes internos.
+  - Usar Conventional Commits.
+
+  Estrutura sugerida:
+  - app/
+  - components/
+  - components/ui/
+  - features/
+  - features/auth/
+  - features/tenants/
+  - features/clients/
+  - features/projects/
+  - features/stages/
+  - features/diary/
+  - features/issues/
+  - features/files/
+  - features/portal/
+  - lib/
+  - lib/auth/
+  - lib/db/
+  - lib/storage/
+  - lib/validations/
+  - prisma/
+
+rules:
+  comando:
+    - Sempre use pnpm como gerenciador de pacotes.
+  proposal:
+    - Sempre escrever em português do Brasil.
+    - Sempre incluir uma seção "Objetivo".
+    - Sempre incluir uma seção "Contexto".
+    - Sempre incluir uma seção "Escopo".
+    - Sempre incluir uma seção "Fora de escopo".
+    - Sempre incluir uma seção "Impacto técnico".
+    - Sempre incluir uma seção "Impacto de negócio".
+    - Sempre incluir uma seção "Riscos e decisões".
+    - Manter propostas objetivas e executáveis.
+    - Não propor RLS no MVP, a menos que seja explicitamente solicitado.
+    - Não propor backend separado no MVP, a menos que seja explicitamente solicitado.
+    - Não separar Projeto e Obra em entidades diferentes.
+
+  requirements:
+    - Escrever requisitos de forma clara, testável e sem ambiguidade.
+    - Separar requisitos funcionais de requisitos não-funcionais.
+    - Sempre considerar multi-tenancy.
+    - Sempre considerar permissões por perfil.
+    - Sempre considerar portal do cliente quando a feature expõe dados externos.
+    - Sempre indicar quais dados são internos e quais podem aparecer no portal.
+    - Sempre indicar validações de entrada.
+    - Sempre indicar estados vazios, erros e permissões negadas.
+    - Não aceitar tenantId enviado pelo frontend.
+    - Sempre mencionar que tenantId deve ser resolvido no servidor.
+
+  tasks:
+    - Quebrar tarefas em blocos pequenos e implementáveis.
+    - Cada tarefa deve ter um resultado verificável.
+    - Priorizar ordem de desenvolvimento que entregue valor funcional cedo.
+    - Separar tarefas de schema, backend, frontend, validação e testes.
+    - Incluir testes cross-tenant quando a tarefa envolver dados de negócio.
+    - Incluir tarefas de validação com Zod para entradas de usuário.
+    - Incluir tarefas de permissão/autorização para rotas protegidas.
+    - Evitar tarefas genéricas como "implementar sistema"; detalhar o que precisa ser feito.
+    - Preferir tarefas de até 2 horas quando possível.
+
+  design:
+    - Usar shadcn/ui como base visual.
+    - Manter consistência com o template next-shadcn-admin-dashboard-baseui.
+    - Interface em português do Brasil.
+    - Visual limpo, profissional, moderno e com baixa poluição visual.
+    - Priorizar boa hierarquia visual.
+    - Portal do cliente deve ser mais simples e mais visual que o painel administrativo.
+    - Sistema administrativo pode ser mais denso em informação.
+    - Evitar telas genéricas sem identidade do produto.
+    - Sempre considerar responsividade.
+    - Fluxos de campo, como diário de obra e fotos, devem funcionar bem no mobile.
+
+  database:
+    - Usar Prisma como fonte principal de modelagem do banco.
+    - Usar Neon DB como PostgreSQL.
+    - Todas as entidades de negócio devem possuir tenantId obrigatório.
+    - Criar índices compostos usando tenantId em consultas frequentes.
+    - Não colocar password_hash em tabelas de domínio como ClientProfile.
+    - Better Auth deve cuidar das tabelas de autenticação.
+    - Entidades de domínio devem se relacionar com o User do Better Auth.
+    - Evitar exclusão física quando houver histórico operacional.
+    - Preferir status ou soft delete para entidades sensíveis.
+    - Modelar convites de forma separada ou compatível com Better Auth.
+    - Não implementar RLS no MVP.
+    - Manter o schema preparado para possível RLS futuro.
+
+  api:
+    - Usar Server Actions ou Route Handlers conforme fizer mais sentido no Next.js.
+    - Toda operação deve validar sessão no servidor.
+    - Toda operação deve resolver tenantId no servidor.
+    - Toda operação deve validar input com Zod.
+    - Toda operação deve verificar permissão antes de acessar dados.
+    - Toda query deve filtrar por tenantId.
+    - Não expor tenantId como input público.
+    - Não retornar dados internos para o portal do cliente.
+    - Padronizar respostas de erro.
+    - Registrar eventos importantes em audit log quando fizer sentido.
+
+  security:
+    - Nunca confiar em dados vindos do frontend para autorização.
+    - Nunca usar tenantId vindo do frontend.
+    - Validar todas as permissões no servidor.
+    - Separar claramente acesso administrativo e portal do cliente.
+    - Cliente nunca pode acessar rotas administrativas.
+    - Usuário interno não pode acessar dados de outro tenant.
+    - Evitar cache compartilhado em dados autenticados.
+    - Usar no-store ou revalidação segura para páginas privadas.
+    - Não expor URLs sensíveis de arquivos sem controle de acesso quando o arquivo for privado.
+    - Garantir que arquivos no Vercel Blob estejam vinculados ao tenant e ao projeto correto.

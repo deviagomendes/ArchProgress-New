@@ -1,0 +1,423 @@
+// Prisma schema for ArchProgress — PostgreSQL provider
+// Runtime URL: DATABASE_URL (uses pgBouncer-compatible pooling for Neon)
+// Direct URL:  DIRECT_DATABASE_URL (for migrations, bypasses pgBouncer)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+}
+
+// ──────────────────────────────────────────────
+// Better Auth core tables
+// Managed by Better Auth — do not modify manually
+// ──────────────────────────────────────────────
+
+model User {
+  id          String    @id @default(cuid())
+  name        String?
+  email       String    @unique
+  emailVerified Boolean @default(false)
+  image       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  session      Session[]
+  account      Account[]
+  membership   Membership[]
+  clientProfile ClientProfile[]
+  projectMembers ProjectMember[]
+  createdProjects     Project[]       @relation("ProjectCreator")
+  createdDiaryEntries DiaryEntry[]    @relation("DiaryEntryCreator")
+  createdIssues       Issue[]         @relation("IssueCreator")
+  assignedIssues      Issue[]         @relation("IssueAssignee")
+  fileAssets          FileAsset[]
+  auditLogs           AuditLog[]
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  expiresAt    DateTime
+  token        String   @unique
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  ipAddress    String?
+  userAgent    String?
+  userId       String
+  impressions  Json?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Account {
+  id               String  @id @default(cuid())
+  accountId        String
+  providerId       String
+  userId           String
+  accessToken      String?
+  refreshToken     String?
+  idToken          String?
+  accessTokenExpiresAt DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope            String?
+  password         String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+// ──────────────────────────────────────────────
+// ArchProgress domain models
+// All business entities are tenant-scoped
+// ──────────────────────────────────────────────
+
+enum UserRole {
+  ADMIN
+  MEMBER
+  VIEWER
+}
+
+enum ClientStatus {
+  ACTIVE
+  INACTIVE
+  INVITED
+}
+
+enum ProjectStatus {
+  ACTIVE
+  COMPLETED
+  PAUSED
+  CANCELLED
+}
+
+enum StageStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+  BLOCKED
+}
+
+enum IssueSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum IssueStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum Visibility {
+  INTERNAL
+  CLIENT
+  PUBLIC
+}
+
+/// A tenant represents an architecture/engineering firm.
+model Tenant {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  logo      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  membership          Membership[]
+  clientProfile       ClientProfile[]
+  invitation          Invitation[]
+  projects            Project[]
+  stages              Stage[]
+  diaryEntries        DiaryEntry[]
+  issues              Issue[]
+  fileAssets          FileAsset[]
+  auditLogs           AuditLog[]
+}
+
+/// Links an internal user to a tenant with a role.
+model Membership {
+  id        String   @id @default(cuid())
+  role      UserRole @default(MEMBER)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  userId   String
+  tenantId String
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, tenantId])
+  @@index([tenantId])
+  @@index([userId])
+}
+
+/// Links an external client user to a tenant.
+model ClientProfile {
+  id        String       @id @default(cuid())
+  status    ClientStatus @default(INVITED)
+  company   String?
+  phone     String?
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  userId   String
+  tenantId String
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  clientProjectAccesses ClientProjectAccess[]
+
+  @@unique([userId, tenantId])
+  @@index([tenantId])
+  @@index([userId])
+}
+
+/// Invitation for internal or client user to join a tenant.
+model Invitation {
+  id        String   @id @default(cuid())
+  email     String
+  role      UserRole @default(MEMBER)
+  token     String   @unique
+  expiresAt DateTime
+  accepted  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenantId String
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([email])
+}
+
+/// A project/obra belonging to a tenant.
+model Project {
+  id          String        @id @default(cuid())
+  name        String
+  description String?
+  status      ProjectStatus @default(ACTIVE)
+  address     String?
+  latitude    Float?
+  longitude   Float?
+  startDate   DateTime?
+  endDate     DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  tenantId String
+  createdBy String
+
+  tenant     Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  createdBy_ User            @relation("ProjectCreator", fields: [createdBy], references: [id])
+  members    ProjectMember[]
+  clientAccess ClientProjectAccess[]
+  stages     Stage[]
+  diaryEntries DiaryEntry[]
+  issues     Issue[]
+  fileAssets FileAsset[]
+
+  @@index([tenantId])
+}
+
+/// Links internal users to a project they can access.
+model ProjectMember {
+  id        String   @id @default(cuid())
+  role      UserRole @default(MEMBER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  projectId String
+  userId    String
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@index([projectId])
+  @@index([userId])
+}
+
+/// Links a client profile to a project they can view.
+model ClientProjectAccess {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+
+  projectId       String
+  clientProfileId String
+
+  project       Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  clientProfile ClientProfile @relation(fields: [clientProfileId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, clientProfileId])
+  @@index([projectId])
+  @@index([clientProfileId])
+}
+
+/// A stage or phase of a project (e.g. "Fundações", "Estrutura").
+model Stage {
+  id          String      @id @default(cuid())
+  name        String
+  description String?
+  order       Int         @default(0)
+  status      StageStatus @default(NOT_STARTED)
+  startDate   DateTime?
+  endDate     DateTime?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  projectId String
+  tenantId  String
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  checklistItems StageChecklistItem[]
+  diaryEntries   DiaryEntry[]
+
+  @@index([projectId])
+  @@index([tenantId])
+}
+
+/// A checklist item within a stage.
+model StageChecklistItem {
+  id        String   @id @default(cuid())
+  label     String
+  checked   Boolean  @default(false)
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  stageId String
+
+  stage Stage @relation(fields: [stageId], references: [id], onDelete: Cascade)
+
+  @@index([stageId])
+}
+
+/// A daily diary entry / report for a project.
+model DiaryEntry {
+  id        String     @id @default(cuid())
+  title     String
+  content   String?
+  entryDate DateTime   @default(now())
+  visibility Visibility @default(INTERNAL)
+  tag       String?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  projectId String
+  stageId   String?
+  tenantId  String
+  createdBy String
+
+  project   Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  stage     Stage?      @relation(fields: [stageId], references: [id], onDelete: SetNull)
+  tenant    Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  createdBy_ User       @relation("DiaryEntryCreator", fields: [createdBy], references: [id])
+  fileAssets FileAsset[]
+
+  @@index([projectId])
+  @@index([stageId])
+  @@index([tenantId])
+}
+
+/// An issue, nonconformity, or task within a project.
+model Issue {
+  id          String        @id @default(cuid())
+  title       String
+  description String?
+  severity    IssueSeverity @default(MEDIUM)
+  status      IssueStatus   @default(OPEN)
+  visibility  Visibility    @default(INTERNAL)
+  dueDate     DateTime?
+  resolvedAt  DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  projectId  String
+  tenantId   String
+  createdBy  String
+  assignedTo String?
+
+  project    Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tenant     Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  createdBy_ User    @relation("IssueCreator", fields: [createdBy], references: [id])
+  assignedTo_ User?  @relation("IssueAssignee", fields: [assignedTo], references: [id])
+
+  @@index([projectId])
+  @@index([tenantId])
+  @@index([assignedTo])
+}
+
+/// Metadata for a file stored in Vercel Blob.
+model FileAsset {
+  id          String     @id @default(cuid())
+  fileName    String
+  originalName String
+  mimeType    String
+  size        Int
+  blobUrl     String
+  blobPath    String
+  category    String?
+  visibility  Visibility @default(INTERNAL)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  projectId    String?
+  diaryEntryId String?
+  tenantId     String
+  uploadedBy   String
+
+  project    Project?    @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  diaryEntry DiaryEntry? @relation(fields: [diaryEntryId], references: [id], onDelete: SetNull)
+  tenant     Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  uploadedBy_ User       @relation(fields: [uploadedBy], references: [id])
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([diaryEntryId])
+  @@index([uploadedBy])
+}
+
+/// Audit log for tracking operations across all domains.
+model AuditLog {
+  id         String   @id @default(cuid())
+  action     String
+  entity     String
+  entityId   String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  tenantId String
+  userId   String?
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User?  @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId])
+  @@index([entity, entityId])
+  @@index([createdAt])
+}

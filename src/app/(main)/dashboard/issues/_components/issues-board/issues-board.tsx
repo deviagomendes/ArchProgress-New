@@ -26,7 +26,7 @@ import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { createIssueAction, updateIssueStatusAction } from "@/features/issues/actions";
+import { createIssueAction, type IssueActionResult, updateIssueStatusAction } from "@/features/issues/actions";
 
 import { columnIds, columns, findColumnId, findIssue } from "./data";
 import { IssueCard, SortableIssueCard } from "./issue-card";
@@ -49,12 +49,11 @@ export function IssuesBoard({ initialBoardState, projects }: Props) {
     setBoard(initialBoardState);
   }, [initialBoardState]);
 
-  const [state, formAction, pending] = useActionState(async (prev: any, formData: FormData) => {
+  const [state, formAction, pending] = useActionState(async (prev: IssueActionResult, formData: FormData) => {
     const res = await createIssueAction(prev, formData);
     if (res.success) {
       setDialogOpen(false);
       toast.success("Pendência criada com sucesso!");
-      // Refresh page or let Server Component handle reload
       window.location.reload();
     } else if (res.error?._form) {
       toast.error(res.error._form.join(", "));
@@ -71,7 +70,7 @@ export function IssuesBoard({ initialBoardState, projects }: Props) {
   const visibleBoard = React.useMemo<BoardState>(() => {
     const lower = query.toLowerCase();
     if (!lower) return board;
-    const result: BoardState = { OPEN: [], IN_PROGRESS: [], RESOLVED: [], CLOSED: [] };
+    const result: BoardState = { OPEN: [], IN_PROGRESS: [], RESOLVED: [], CANCELLED: [] };
     for (const columnId of columnIds) {
       result[columnId] = (board[columnId] ?? []).filter(
         (issue) =>

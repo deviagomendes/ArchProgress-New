@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldContent, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { resolvePostLoginDestination } from "@/features/auth/actions/resolve-post-login-destination";
 import { authClient } from "@/lib/auth/client";
 
 const formSchema = z.object({
@@ -59,7 +60,14 @@ function LoginFormInner() {
       return;
     }
 
-    const target = callbackUrl ?? "/dashboard/projects";
+    const destination = await resolvePostLoginDestination();
+    const target = callbackUrl?.startsWith("/invite/")
+      ? callbackUrl
+      : callbackUrl &&
+          ((destination.startsWith("/dashboard") && callbackUrl.startsWith("/dashboard")) ||
+            (destination.startsWith("/portal") && callbackUrl.startsWith("/portal")))
+        ? callbackUrl
+        : destination;
     toast.success("Login realizado com sucesso!");
     window.location.assign(target);
   };

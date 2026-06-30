@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 
 import { updateStageStatus } from "@/features/stages/repository";
 import { updateStageStatusSchema } from "@/features/stages/schemas";
-import { prisma } from "@/lib/db";
 import { requireInternal, requireRole } from "@/lib/permissions";
 import { resolveInternalContext } from "@/lib/tenant/resolve-context";
 
@@ -38,15 +37,7 @@ export async function updateStageStatusAction(
 
     const stage = await updateStageStatus(ctx, stageId, parsed.data);
 
-    // Get projectId for revalidation
-    const fullStage = await prisma.stage.findUnique({
-      where: { id: stageId },
-      select: { projectId: true },
-    });
-
-    if (fullStage) {
-      revalidatePath(`/dashboard/projects/${fullStage.projectId}`);
-    }
+    revalidatePath(`/dashboard/projects/${stage.projectId}`);
     revalidatePath("/dashboard/stages");
 
     return { data: { id: stage.id } };

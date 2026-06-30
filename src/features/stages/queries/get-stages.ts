@@ -12,11 +12,32 @@ function toStageOverview(s: StageWithProject & { project: { id: string; name: st
     name: s.name,
     description: s.description,
     status: s.status as StageOverviewItemDTO["status"],
+    progress: s.progress,
+    blockReason: s.blockReason,
     order: s.order,
     projectId: s.project.id,
     projectName: s.project.name,
     startDate: s.startDate?.toISOString() ?? null,
     endDate: s.endDate?.toISOString() ?? null,
+  };
+}
+
+function stageAccessWhere(ctx: AppContext, projectId?: string) {
+  return {
+    ...(projectId ? { projectId } : {}),
+    tenantId: ctx.tenantId,
+    ...(ctx.role === "ADMIN"
+      ? {}
+      : {
+          project: {
+            members: {
+              some: {
+                userId: ctx.userId,
+                tenantId: ctx.tenantId,
+              },
+            },
+          },
+        }),
   };
 }
 
@@ -26,7 +47,7 @@ function toStageOverview(s: StageWithProject & { project: { id: string; name: st
  */
 export const getStageOverview = cache(async (ctx: AppContext): Promise<StageOverviewItemDTO[]> => {
   const stages = await prisma.stage.findMany({
-    where: { tenantId: ctx.tenantId },
+    where: stageAccessWhere(ctx),
     include: {
       project: { select: { id: true, name: true } },
     },
@@ -41,10 +62,7 @@ export const getStageOverview = cache(async (ctx: AppContext): Promise<StageOver
  */
 export const getProjectStages = cache(async (ctx: AppContext, projectId: string) => {
   return prisma.stage.findMany({
-    where: {
-      projectId,
-      tenantId: ctx.tenantId,
-    },
+    where: stageAccessWhere(ctx, projectId),
     orderBy: { order: "asc" },
   });
 });

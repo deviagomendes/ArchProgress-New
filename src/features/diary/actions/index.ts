@@ -29,7 +29,7 @@ export async function createDiaryEntryAction(
     const content = formData.get("content") as string;
     const projectId = formData.get("projectId") as string;
     const stageId = formData.get("stageId") as string;
-    const visibility = formData.get("visibility") as any;
+    const visibility = String(formData.get("visibility") ?? "INTERNAL");
     const tag = formData.get("tag") as string;
 
     const files = formData.getAll("files") as File[];

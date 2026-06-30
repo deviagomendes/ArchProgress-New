@@ -67,14 +67,15 @@ function RegisterFormInner() {
       return;
     }
 
-    // Create initial workspace with the provided company name
-    const formData = new FormData();
-    formData.set("company", data.company);
-    const workspaceResult = await createInitialWorkspaceAction(null, formData);
+    if (!callbackUrl?.startsWith("/invite/")) {
+      const formData = new FormData();
+      formData.set("company", data.company);
+      const workspaceResult = await createInitialWorkspaceAction(null, formData);
 
-    if (workspaceResult.error) {
-      toast.error(workspaceResult.error);
-      return;
+      if (workspaceResult.error) {
+        toast.error(workspaceResult.error);
+        return;
+      }
     }
 
     const target = callbackUrl ?? "/dashboard/projects";

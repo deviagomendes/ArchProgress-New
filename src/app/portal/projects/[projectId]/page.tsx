@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -108,7 +109,7 @@ export default async function PortalProjectDetailPage({ params }: Props) {
         </TabsList>
 
         {/* Stages Tab */}
-        <TabsContent value="stages" className="space-y-4 mt-4">
+        <TabsContent value="stages" className="mt-4 space-y-4">
           <Card>
             <CardHeader>
               <CardTitle>Etapas</CardTitle>
@@ -120,11 +121,12 @@ export default async function PortalProjectDetailPage({ params }: Props) {
               ) : (
                 <div className="space-y-4">
                   {project.stages.map((stage) => (
-                    <div key={stage.id} className="rounded-lg border p-4 space-y-3">
+                    <div key={stage.id} className="space-y-3 rounded-lg border p-4">
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <p className="font-medium text-sm">{stage.name}</p>
                           {stage.description && <p className="text-muted-foreground text-xs">{stage.description}</p>}
+                          <p className="mt-1 text-muted-foreground text-xs">{stage.progress}% concluído</p>
                         </div>
                         <Badge variant={stage.status === "COMPLETED" ? "secondary" : "outline"}>
                           {STAGE_STATUS_LABELS[stage.status] ?? stage.status}
@@ -133,7 +135,7 @@ export default async function PortalProjectDetailPage({ params }: Props) {
 
                       {stage.checklistItems.length > 0 && (
                         <div className="space-y-1.5 border-t pt-2.5">
-                          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                          <p className="font-semibold text-muted-foreground text-xs uppercase tracking-wider">
                             Itens concluídos
                           </p>
                           {stage.checklistItems.map((item) => (
@@ -142,8 +144,8 @@ export default async function PortalProjectDetailPage({ params }: Props) {
                               <label
                                 htmlFor={`portal-item-${item.id}`}
                                 className={cn(
-                                  "text-xs font-medium text-foreground/80 leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-75",
-                                  item.checked && "line-through text-muted-foreground",
+                                  "font-medium text-foreground/80 text-xs leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-75",
+                                  item.checked && "text-muted-foreground line-through",
                                 )}
                               >
                                 {item.label}
@@ -161,7 +163,7 @@ export default async function PortalProjectDetailPage({ params }: Props) {
         </TabsContent>
 
         {/* Diary Tab */}
-        <TabsContent value="diary" className="space-y-4 mt-4">
+        <TabsContent value="diary" className="mt-4 space-y-4">
           <Card>
             <CardHeader>
               <CardTitle>Diário de Obra</CardTitle>
@@ -173,8 +175,8 @@ export default async function PortalProjectDetailPage({ params }: Props) {
               ) : (
                 <div className="space-y-4">
                   {project.diaryEntries.map((entry) => (
-                    <div key={entry.id} className="rounded-lg border p-4 space-y-3">
-                      <div className="flex items-center justify-between gap-3 flex-wrap">
+                    <div key={entry.id} className="space-y-3 rounded-lg border p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
                         <div>
                           <h4 className="font-semibold text-sm">{entry.title}</h4>
                           <span className="text-muted-foreground text-xs">
@@ -188,13 +190,13 @@ export default async function PortalProjectDetailPage({ params }: Props) {
                         )}
                       </div>
                       {entry.content && (
-                        <p className="text-xs leading-relaxed text-foreground/80 whitespace-pre-wrap">
+                        <p className="whitespace-pre-wrap text-foreground/80 text-xs leading-relaxed">
                           {entry.content}
                         </p>
                       )}
 
                       {entry.fileAssets.length > 0 && (
-                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 pt-2">
+                        <div className="grid grid-cols-2 gap-2 pt-2 sm:grid-cols-3">
                           {entry.fileAssets.map((img) => (
                             <a
                               key={img.id}
@@ -203,9 +205,12 @@ export default async function PortalProjectDetailPage({ params }: Props) {
                               rel="noreferrer"
                               className="group relative aspect-video overflow-hidden rounded-md border bg-muted"
                             >
-                              <img
+                              <Image
                                 src={img.blobUrl}
                                 alt={img.fileName}
+                                fill
+                                unoptimized
+                                sizes="(max-width: 640px) 50vw, 33vw"
                                 className="h-full w-full object-cover transition-transform group-hover:scale-105"
                               />
                             </a>
@@ -221,7 +226,7 @@ export default async function PortalProjectDetailPage({ params }: Props) {
         </TabsContent>
 
         {/* Issues Tab */}
-        <TabsContent value="issues" className="space-y-4 mt-4">
+        <TabsContent value="issues" className="mt-4 space-y-4">
           <Card>
             <CardHeader>
               <CardTitle>Pendências</CardTitle>
@@ -238,12 +243,12 @@ export default async function PortalProjectDetailPage({ params }: Props) {
                         <p className="font-medium text-sm">{issue.title}</p>
                         {issue.description && <p className="text-muted-foreground text-xs">{issue.description}</p>}
                         {issue.dueDate && (
-                          <p className="text-muted-foreground text-xxs mt-0.5">
+                          <p className="mt-0.5 text-muted-foreground text-xxs">
                             Prazo: {format(new Date(issue.dueDate), "dd/MM/yyyy")}
                           </p>
                         )}
                       </div>
-                      <div className="flex gap-2 items-center">
+                      <div className="flex items-center gap-2">
                         <Badge
                           variant={
                             issue.severity === "CRITICAL" || issue.severity === "HIGH" ? "destructive" : "secondary"
@@ -264,7 +269,7 @@ export default async function PortalProjectDetailPage({ params }: Props) {
                               ? "Em andamento"
                               : issue.status === "RESOLVED"
                                 ? "Resolvida"
-                                : "Concluída"}
+                                : "Cancelada"}
                         </Badge>
                       </div>
                     </div>
@@ -276,7 +281,7 @@ export default async function PortalProjectDetailPage({ params }: Props) {
         </TabsContent>
 
         {/* Files Tab */}
-        <TabsContent value="files" className="space-y-4 mt-4">
+        <TabsContent value="files" className="mt-4 space-y-4">
           <Card>
             <CardHeader>
               <CardTitle>Documentos</CardTitle>
@@ -290,7 +295,7 @@ export default async function PortalProjectDetailPage({ params }: Props) {
                   {project.fileAssets.map((file) => (
                     <div key={file.id} className="flex items-center justify-between py-3">
                       <div className="min-w-0">
-                        <p className="font-medium text-sm truncate">{file.originalName}</p>
+                        <p className="truncate font-medium text-sm">{file.originalName}</p>
                         <p className="text-muted-foreground text-xs">
                           {format(new Date(file.createdAt), "dd/MM/yyyy")} •{" "}
                           {Math.round((file.size / 1024 / 1024) * 100) / 100} MB

@@ -46,7 +46,12 @@ export function CreateClientForm() {
             <Input id="phone" name="phone" />
           </div>
           {state?.error?._form && <p className="text-destructive text-xs">{state.error._form.join(", ")}</p>}
-          {state?.data && !state.error && <p className="text-green-600 text-xs">Cliente cadastrado com sucesso!</p>}
+          {state?.data && !state.error && (
+            <div className="rounded-md border bg-muted/40 p-3 text-xs">
+              <p className="font-medium text-emerald-600">Cliente cadastrado e convite gerado.</p>
+              <p className="mt-1 break-all text-muted-foreground">{state.data.inviteUrl}</p>
+            </div>
+          )}
           <Button type="submit" disabled={pending}>
             {pending ? "Salvando..." : "Salvar"}
           </Button>

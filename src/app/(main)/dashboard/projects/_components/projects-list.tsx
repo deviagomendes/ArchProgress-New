@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { FolderIcon } from "lucide-react";
+import { FolderIcon, MapPinIcon } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,15 +8,19 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/
 import { Progress } from "@/components/ui/progress";
 import type { ProjectListItemDTO } from "@/features/projects/types";
 
+import { formatAddressCityState, formatCurrencyBRL, formatDateBR, formatProjectTypeLabel } from "./project-utils";
+
 const STATUS_LABELS: Record<string, string> = {
-  ACTIVE: "Ativo",
+  DRAFT: "Rascunho",
+  IN_PROGRESS: "Em andamento",
   COMPLETED: "Concluído",
   PAUSED: "Pausado",
   CANCELLED: "Cancelado",
 };
 
 const STATUS_VARIANTS: Record<string, "default" | "secondary" | "outline" | "destructive"> = {
-  ACTIVE: "default",
+  DRAFT: "outline",
+  IN_PROGRESS: "default",
   COMPLETED: "secondary",
   PAUSED: "outline",
   CANCELLED: "destructive",
@@ -55,7 +59,29 @@ export function ProjectsList({ projects }: Props) {
               </div>
               {project.description && <CardDescription className="line-clamp-2">{project.description}</CardDescription>}
             </CardHeader>
-            <CardContent className="space-y-3">
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-2 gap-y-2 text-sm">
+                {project.code && (
+                  <div>
+                    <span className="text-muted-foreground text-xs">Código</span>
+                    <p className="font-medium">{project.code}</p>
+                  </div>
+                )}
+                <div>
+                  <span className="text-muted-foreground text-xs">Tipo</span>
+                  <p className="font-medium">{formatProjectTypeLabel(project.projectType)}</p>
+                </div>
+                <div className="col-span-2 flex items-start gap-1.5 text-muted-foreground text-xs">
+                  <MapPinIcon className="mt-0.5 size-3.5 shrink-0" />
+                  <span>{formatAddressCityState(project.address)}</span>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground text-xs">
+                {project.expectedEndDate && <span>Término: {formatDateBR(project.expectedEndDate)}</span>}
+                <span>{formatCurrencyBRL(project.estimatedBudget, { compact: true })}</span>
+              </div>
+
               <div className="space-y-1">
                 <div className="flex items-center justify-between text-muted-foreground text-xs">
                   <span>Progresso</span>

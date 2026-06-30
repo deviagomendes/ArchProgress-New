@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { CalendarDays, FileText, Globe, Lock, Trash2Icon } from "lucide-react";
@@ -110,10 +112,10 @@ export function DiaryEntryList({ entries }: DiaryEntryListProps) {
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
-            {entry.content && <p className="text-sm whitespace-pre-wrap leading-relaxed">{entry.content}</p>}
+            {entry.content && <p className="whitespace-pre-wrap text-sm leading-relaxed">{entry.content}</p>}
 
             {entry.fileAssets.length > 0 && (
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 pt-1">
+              <div className="grid grid-cols-2 gap-2 pt-1 sm:grid-cols-3 md:grid-cols-4">
                 {entry.fileAssets.map((file) => (
                   <a
                     key={file.id}
@@ -122,9 +124,12 @@ export function DiaryEntryList({ entries }: DiaryEntryListProps) {
                     rel="noreferrer"
                     className="group relative aspect-video overflow-hidden rounded-lg border bg-muted"
                   >
-                    <img
+                    <Image
                       src={file.blobUrl}
                       alt={file.fileName}
+                      fill
+                      unoptimized
+                      sizes="(max-width: 640px) 50vw, (max-width: 768px) 33vw, 25vw"
                       className="h-full w-full object-cover transition-transform group-hover:scale-105"
                     />
                   </a>

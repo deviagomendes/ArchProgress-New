@@ -12,7 +12,7 @@ type PortalProjectAccessRecord = {
     name: string;
     description: string | null;
     status: string;
-    stages: { status: StageStatus }[];
+    stages: { status: StageStatus; progress: number }[];
   };
 };
 
@@ -30,6 +30,8 @@ type PortalProjectDetailAccessRecord = {
       name: string;
       description: string | null;
       status: StageStatus;
+      progress: number;
+      blockReason: string | null;
       order: number;
       checklistItems: {
         id: string;
@@ -81,25 +83,25 @@ export const getPortalProjects = cache(async (ctx: AppContext): Promise<PortalPr
   const accesses = await prisma.clientProjectAccess.findMany({
     where: {
       clientProfileId: ctx.clientProfileId,
+      tenantId: ctx.tenantId,
       project: { tenantId: ctx.tenantId },
     },
     include: {
       project: {
         include: {
-          stages: { select: { status: true } },
+          stages: { select: { status: true, progress: true } },
         },
       },
     },
   });
 
   return (accesses as unknown as PortalProjectAccessRecord[]).map((a) => {
-    const stageStatuses = a.project.stages.map((s) => s.status);
     return {
       id: a.project.id,
       name: a.project.name,
       description: a.project.description,
       status: a.project.status,
-      progress: projectProgress(stageStatuses),
+      progress: projectProgress(a.project.stages),
       stageCount: a.project.stages.length,
     };
   });
@@ -116,6 +118,7 @@ export const getPortalProjectDetail = cache(
       where: {
         clientProfileId: ctx.clientProfileId,
         projectId,
+        tenantId: ctx.tenantId,
         project: { tenantId: ctx.tenantId },
       },
       include: {
@@ -131,7 +134,7 @@ export const getPortalProjectDetail = cache(
             },
             diaryEntries: {
               where: {
-                visibility: { in: ["CLIENT", "PUBLIC"] },
+                visibility: "CLIENT",
               },
               include: {
                 fileAssets: {
@@ -148,7 +151,7 @@ export const getPortalProjectDetail = cache(
             },
             issues: {
               where: {
-                visibility: { in: ["CLIENT", "PUBLIC"] },
+                visibility: "CLIENT",
               },
               orderBy: {
                 createdAt: "desc",
@@ -156,7 +159,7 @@ export const getPortalProjectDetail = cache(
             },
             fileAssets: {
               where: {
-                visibility: { in: ["CLIENT", "PUBLIC"] },
+                visibility: "CLIENT",
               },
               orderBy: {
                 createdAt: "desc",
@@ -170,21 +173,21 @@ export const getPortalProjectDetail = cache(
     if (!access) return null;
 
     const p = (access as unknown as PortalProjectDetailAccessRecord).project;
-    const stageStatuses = p.stages.map((s) => s.status);
-
     return {
       id: p.id,
       name: p.name,
       description: p.description,
       status: p.status,
       address: p.address,
-      progress: projectProgress(stageStatuses),
+      progress: projectProgress(p.stages),
       stages: p.stages.map(
         (s): PortalStageDTO => ({
           id: s.id,
           name: s.name,
           description: s.description,
           status: s.status,
+          progress: s.progress,
+          blockReason: s.blockReason,
           order: s.order,
           checklistItems: s.checklistItems.map((c) => ({
             id: c.id,

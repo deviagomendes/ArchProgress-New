@@ -1,5 +1,4 @@
-import { getDiaryEntries } from "@/features/diary/repository/diary-repository";
-import { prisma } from "@/lib/db";
+import { getDiaryEntries, getDiaryProjectOptions } from "@/features/diary/repository/diary-repository";
 import { requireInternal } from "@/lib/permissions";
 import { resolveInternalContext } from "@/lib/tenant/resolve-context";
 
@@ -10,28 +9,7 @@ export default async function DiaryPage() {
   const ctx = await resolveInternalContext();
   requireInternal(ctx);
 
-  const [dbEntries, projects] = await Promise.all([
-    getDiaryEntries(ctx),
-    prisma.project.findMany({
-      where: { tenantId: ctx.tenantId },
-      select: {
-        id: true,
-        name: true,
-        stages: {
-          select: {
-            id: true,
-            name: true,
-          },
-          orderBy: {
-            order: "asc",
-          },
-        },
-      },
-      orderBy: {
-        createdAt: "desc",
-      },
-    }),
-  ]);
+  const [dbEntries, projects] = await Promise.all([getDiaryEntries(ctx), getDiaryProjectOptions(ctx)]);
 
   // Map entries to the expected frontend format
   const formattedEntries = dbEntries.map((entry) => ({

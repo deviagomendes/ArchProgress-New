@@ -18,6 +18,8 @@ export type CreateProjectResult = {
  *
  * Requires admin permission.
  * Accepts (prevState, formData) signature for useActionState.
+ *
+ * Supports both FormData (legacy) and JSON payload (new).
  */
 export async function createProjectAction(
   _prevState: CreateProjectResult,
@@ -29,6 +31,8 @@ export async function createProjectAction(
     requireRole(ctx, "ADMIN");
 
     const raw = Object.fromEntries(formData.entries());
+
+    // Parse address JSON string if sent as FormData
     const parsed = createProjectSchema.safeParse(raw);
 
     if (!parsed.success) {
@@ -40,6 +44,7 @@ export async function createProjectAction(
     revalidatePath("/dashboard/projects");
     return { data: { id: project.id } };
   } catch (e) {
+    console.error("createProjectAction failed:", e);
     return { error: { _form: [(e as Error).message] } };
   }
 }

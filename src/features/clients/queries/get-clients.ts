@@ -6,21 +6,23 @@ import type { AppContext } from "@/lib/tenant/app-context";
 
 type ClientWithUser = {
   id: string;
-  userId: string;
+  name: string | null;
+  email: string;
+  userId: string | null;
   tenantId: string;
   status: string;
   company: string | null;
   phone: string | null;
   createdAt: Date;
-  user: { id: string; name: string | null; email: string };
+  user: { id: string; name: string | null; email: string } | null;
   _count: { clientProjectAccesses: number };
 };
 
 function toClientListItem(c: ClientWithUser): ClientListItemDTO {
   return {
     id: c.id,
-    name: c.user.name ?? c.user.email,
-    email: c.user.email,
+    name: c.name ?? c.user?.name ?? c.email,
+    email: c.email,
     company: c.company,
     phone: c.phone,
     status: c.status,
@@ -52,7 +54,7 @@ export const findClientByEmail = cache(async (ctx: AppContext, email: string) =>
   return prisma.clientProfile.findFirst({
     where: {
       tenantId: ctx.tenantId,
-      user: { email },
+      email: email.toLowerCase().trim(),
     },
     include: { user: true },
   });

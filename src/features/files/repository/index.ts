@@ -1,3 +1,4 @@
+import { assertFileProjectBelongsToTenant } from "@/features/files/domain/file-access-policy";
 import { prisma } from "@/lib/db";
 import type { FileCategory } from "@/lib/storage";
 import type { AppContext } from "@/lib/tenant/app-context";
@@ -19,6 +20,27 @@ export interface CreateFileAssetInput {
  * Always tenant-scoped and linked to the uploading user.
  */
 export async function createFileAsset(ctx: AppContext, input: CreateFileAssetInput) {
+  if (input.projectId) {
+    const project = await prisma.project.findFirst({
+      where: {
+        id: input.projectId,
+        tenantId: ctx.tenantId,
+        ...(ctx.role === "ADMIN"
+          ? {}
+          : {
+              members: {
+                some: {
+                  userId: ctx.userId,
+                  tenantId: ctx.tenantId,
+                },
+              },
+            }),
+      },
+      select: { id: true, tenantId: true },
+    });
+    assertFileProjectBelongsToTenant(ctx, project);
+  }
+
   return prisma.fileAsset.create({
     data: {
       fileName: input.fileName,

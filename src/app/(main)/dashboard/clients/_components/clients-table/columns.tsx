@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { getInitials } from "@/lib/utils";
 
+import { ResendClientInviteButton } from "../resend-client-invite-button";
 import type { ClientRow } from "./schema";
 
 const STATUS_LABELS: Record<string, string> = {
@@ -145,6 +146,11 @@ export const clientsColumns: ColumnDef<ClientRow>[] = [
               <DropdownMenuItem>Ver perfil</DropdownMenuItem>
               <DropdownMenuItem>Editar cliente</DropdownMenuItem>
               <DropdownMenuItem>Ver projetos</DropdownMenuItem>
+              {row.original.status === "INVITED" && (
+                <div className="px-1 py-1">
+                  <ResendClientInviteButton clientProfileId={row.original.id} />
+                </div>
+              )}
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>

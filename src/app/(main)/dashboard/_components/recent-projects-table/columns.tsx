@@ -10,14 +10,16 @@ import { Progress } from "@/components/ui/progress";
 import type { RecentProjectRow } from "./schema";
 
 const STATUS_LABELS: Record<string, string> = {
-  ACTIVE: "Ativo",
+  DRAFT: "Rascunho",
+  IN_PROGRESS: "Em andamento",
   COMPLETED: "Concluído",
   PAUSED: "Pausado",
   CANCELLED: "Cancelado",
 };
 
 const STATUS_VARIANTS: Record<string, "default" | "secondary" | "outline" | "destructive"> = {
-  ACTIVE: "default",
+  DRAFT: "outline",
+  IN_PROGRESS: "default",
   COMPLETED: "secondary",
   PAUSED: "outline",
   CANCELLED: "destructive",

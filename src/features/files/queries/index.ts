@@ -11,6 +11,18 @@ export const getProjectFiles = cache(async (ctx: AppContext, projectId: string) 
     where: {
       projectId,
       tenantId: ctx.tenantId,
+      ...(ctx.role === "ADMIN"
+        ? {}
+        : {
+            project: {
+              members: {
+                some: {
+                  userId: ctx.userId,
+                  tenantId: ctx.tenantId,
+                },
+              },
+            },
+          }),
     },
     orderBy: { createdAt: "desc" },
     include: {
@@ -27,6 +39,18 @@ export const getFileById = cache(async (ctx: AppContext, fileId: string) => {
     where: {
       id: fileId,
       tenantId: ctx.tenantId,
+      ...(ctx.role === "ADMIN"
+        ? {}
+        : {
+            project: {
+              members: {
+                some: {
+                  userId: ctx.userId,
+                  tenantId: ctx.tenantId,
+                },
+              },
+            },
+          }),
     },
   });
 });

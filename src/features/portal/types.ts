@@ -24,6 +24,8 @@ export interface PortalStageDTO {
   name: string;
   description: string | null;
   status: StageStatus;
+  progress: number;
+  blockReason: string | null;
   order: number;
   checklistItems: PortalChecklistItemDTO[];
 }

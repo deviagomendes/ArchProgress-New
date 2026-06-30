@@ -93,14 +93,36 @@ enum UserRole {
   VIEWER
 }
 
+enum InvitationType {
+  INTERNAL
+  CLIENT
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+  EXPIRED
+}
+
 enum ClientStatus {
   ACTIVE
   INACTIVE
   INVITED
 }
 
+enum ProjectType {
+  RESIDENTIAL
+  COMMERCIAL
+  INDUSTRIAL
+  RENOVATION
+  INTERIOR_DESIGN
+  OTHER
+}
+
 enum ProjectStatus {
-  ACTIVE
+  DRAFT
+  IN_PROGRESS
   COMPLETED
   PAUSED
   CANCELLED
@@ -124,7 +146,7 @@ enum IssueStatus {
   OPEN
   IN_PROGRESS
   RESOLVED
-  CLOSED
+  CANCELLED
 }
 
 enum Visibility {
@@ -145,12 +167,16 @@ model Tenant {
   membership          Membership[]
   clientProfile       ClientProfile[]
   invitation          Invitation[]
+  addresses           Address[]
   projects            Project[]
   stages              Stage[]
   diaryEntries        DiaryEntry[]
   issues              Issue[]
   fileAssets          FileAsset[]
   auditLogs           AuditLog[]
+  projectMembers      ProjectMember[]
+  clientProjectAccess ClientProjectAccess[]
+  stageChecklistItems StageChecklistItem[]
 }
 
 /// Links an internal user to a tenant with a role.
@@ -175,35 +201,44 @@ model Membership {
 /// Links an external client user to a tenant.
 model ClientProfile {
   id        String       @id @default(cuid())
+  name      String?
+  email     String
   status    ClientStatus @default(INVITED)
   company   String?
   phone     String?
   createdAt DateTime     @default(now())
   updatedAt DateTime     @updatedAt
 
-  userId   String
+  userId   String?
   tenantId String
 
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user   User?  @relation(fields: [userId], references: [id], onDelete: SetNull)
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   clientProjectAccesses ClientProjectAccess[]
 
   @@unique([userId, tenantId])
+  @@unique([tenantId, email])
   @@index([tenantId])
   @@index([userId])
+  @@index([email])
 }
 
 /// Invitation for internal or client user to join a tenant.
 model Invitation {
-  id        String   @id @default(cuid())
-  email     String
-  role      UserRole @default(MEMBER)
-  token     String   @unique
-  expiresAt DateTime
-  accepted  Boolean  @default(false)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id         String           @id @default(cuid())
+  email      String
+  type       InvitationType   @default(INTERNAL)
+  status     InvitationStatus @default(PENDING)
+  role       UserRole         @default(MEMBER)
+  tokenHash  String           @unique @map("token")
+  expiresAt  DateTime
+  acceptedAt DateTime?
+  revokedAt  DateTime?
+  acceptedBy String?
+  invitedBy  String?
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
 
   tenantId String
 
@@ -211,6 +246,32 @@ model Invitation {
 
   @@index([tenantId])
   @@index([email])
+  @@index([type])
+  @@index([status])
+}
+
+/// Tenant-scoped address for projects.
+model Address {
+  id               String   @id @default(cuid())
+  postalCode       String?
+  street           String?
+  number           String?
+  complement       String?
+  neighborhood     String?
+  city             String?
+  state            String?
+  country          String   @default("BR")
+  formattedAddress String?
+  latitude         Float?
+  longitude        Float?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  tenantId String
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  projects Project[]
+
+  @@index([tenantId])
 }
 
 /// A project/obra belonging to a tenant.
@@ -218,20 +279,28 @@ model Project {
   id          String        @id @default(cuid())
   name        String
   description String?
-  status      ProjectStatus @default(ACTIVE)
-  address     String?
+  status      ProjectStatus @default(DRAFT)
+  code        String?
+  projectType ProjectType?
+  estimatedBudget Decimal?   @db.Decimal(12, 2)
+  actualCost      Decimal?   @db.Decimal(12, 2)
+  currency    String        @default("BRL")
+  areaM2      Decimal?      @db.Decimal(10, 2)
   latitude    Float?
   longitude   Float?
   startDate   DateTime?
-  endDate     DateTime?
+  expectedEndDate DateTime?
+  actualEndDate   DateTime?
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
 
-  tenantId String
+  tenantId  String
   createdBy String
+  addressId String?
 
   tenant     Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   createdBy_ User            @relation("ProjectCreator", fields: [createdBy], references: [id])
+  address    Address?        @relation(fields: [addressId], references: [id], onDelete: SetNull)
   members    ProjectMember[]
   clientAccess ClientProjectAccess[]
   stages     Stage[]
@@ -240,6 +309,10 @@ model Project {
   fileAssets FileAsset[]
 
   @@index([tenantId])
+  @@index([status])
+  @@index([addressId])
+  @@index([projectType])
+  @@index([code])
 }
 
 /// Links internal users to a project they can access.
@@ -251,11 +324,16 @@ model ProjectMember {
 
   projectId String
   userId    String
+  tenantId  String
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@unique([projectId, userId])
+  @@index([tenantId])
+  @@index([tenantId, projectId])
+  @@index([tenantId, userId])
   @@index([projectId])
   @@index([userId])
 }
@@ -267,11 +345,16 @@ model ClientProjectAccess {
 
   projectId       String
   clientProfileId String
+  tenantId        String
 
   project       Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
   clientProfile ClientProfile @relation(fields: [clientProfileId], references: [id], onDelete: Cascade)
+  tenant        Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@unique([projectId, clientProfileId])
+  @@index([tenantId])
+  @@index([tenantId, projectId])
+  @@index([tenantId, clientProfileId])
   @@index([projectId])
   @@index([clientProfileId])
 }
@@ -283,6 +366,8 @@ model Stage {
   description String?
   order       Int         @default(0)
   status      StageStatus @default(NOT_STARTED)
+  progress    Int         @default(0)
+  blockReason String?
   startDate   DateTime?
   endDate     DateTime?
   createdAt   DateTime    @default(now())
@@ -296,6 +381,7 @@ model Stage {
 
   checklistItems StageChecklistItem[]
   diaryEntries   DiaryEntry[]
+  issues         Issue[]
 
   @@index([projectId])
   @@index([tenantId])
@@ -311,9 +397,13 @@ model StageChecklistItem {
   updatedAt DateTime @updatedAt
 
   stageId String
+  tenantId String
 
   stage Stage @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
+  @@index([tenantId])
+  @@index([tenantId, stageId])
   @@index([stageId])
 }
 
@@ -358,17 +448,23 @@ model Issue {
   updatedAt   DateTime      @updatedAt
 
   projectId  String
+  stageId    String?
   tenantId   String
   createdBy  String
   assignedTo String?
+  blocking   Boolean @default(false)
 
   project    Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  stage      Stage?  @relation(fields: [stageId], references: [id], onDelete: SetNull)
   tenant     Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   createdBy_ User    @relation("IssueCreator", fields: [createdBy], references: [id])
   assignedTo_ User?  @relation("IssueAssignee", fields: [assignedTo], references: [id])
 
   @@index([projectId])
+  @@index([stageId])
   @@index([tenantId])
+  @@index([tenantId, projectId])
+  @@index([tenantId, stageId])
   @@index([assignedTo])
 }
 

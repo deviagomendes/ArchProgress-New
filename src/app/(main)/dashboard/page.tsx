@@ -12,10 +12,14 @@ export default async function DashboardPage() {
   const ctx = await resolveInternalContext();
   requireInternal(ctx);
 
-  const [projects, clients, stages] = await Promise.all([getProjects(ctx), getClients(ctx), getStageOverview(ctx)]);
+  const [projects, clients, stages] = await Promise.all([
+    getProjects(ctx),
+    ctx.role === "ADMIN" ? getClients(ctx) : Promise.resolve([]),
+    getStageOverview(ctx),
+  ]);
 
   const totalProjects = projects.length;
-  const activeProjects = projects.filter((p) => p.status === "ACTIVE").length;
+  const activeProjects = projects.filter((p) => p.status === "IN_PROGRESS").length;
   const averageProgress =
     totalProjects > 0 ? Math.round(projects.reduce((sum, p) => sum + p.progress, 0) / totalProjects) : 0;
 

@@ -1,3 +1,8 @@
+import {
+  assertValidStageUpdate,
+  deriveStageStatusFromProgress,
+  progressFromChecklist,
+} from "@/features/stages/domain/stage-workflow";
 import type { CreateStageInput, UpdateStageStatusInput } from "@/features/stages/schemas";
 import { prisma } from "@/lib/db";
 import type { AppContext } from "@/lib/tenant/app-context";
@@ -16,11 +21,17 @@ export async function createStage(ctx: AppContext, projectId: string, data: Crea
     throw new Error("Projeto não encontrado neste escritório.");
   }
 
+  const progress = data.progress ?? 0;
+  const status = deriveStageStatusFromProgress(progress, "NOT_STARTED");
+
   return prisma.stage.create({
     data: {
       name: data.name,
       description: data.description ?? null,
       order: data.order,
+      status,
+      progress,
+      blockReason: data.blockReason ?? null,
       startDate: data.startDate ? new Date(data.startDate) : null,
       endDate: data.endDate ? new Date(data.endDate) : null,
       projectId,
@@ -29,60 +40,130 @@ export async function createStage(ctx: AppContext, projectId: string, data: Crea
   });
 }
 
+function accessibleStageWhere(ctx: AppContext, stageId: string) {
+  return {
+    id: stageId,
+    tenantId: ctx.tenantId,
+    ...(ctx.role === "ADMIN"
+      ? {}
+      : {
+          project: {
+            members: {
+              some: {
+                userId: ctx.userId,
+                tenantId: ctx.tenantId,
+              },
+            },
+          },
+        }),
+  };
+}
+
+function accessibleChecklistItemWhere(ctx: AppContext, itemId: string) {
+  return {
+    id: itemId,
+    tenantId: ctx.tenantId,
+    ...(ctx.role === "ADMIN"
+      ? {}
+      : {
+          stage: {
+            project: {
+              members: {
+                some: {
+                  userId: ctx.userId,
+                  tenantId: ctx.tenantId,
+                },
+              },
+            },
+          },
+        }),
+  };
+}
+
 export async function updateStageStatus(ctx: AppContext, stageId: string, data: UpdateStageStatusInput) {
-  // Verify stage belongs to tenant via project
-  const stage = await prisma.stage.findUnique({
-    where: { id: stageId },
-    include: { project: { select: { tenantId: true } } },
+  const stage = await prisma.stage.findFirst({
+    where: accessibleStageWhere(ctx, stageId),
+    include: {
+      issues: {
+        where: {
+          blocking: true,
+          status: { notIn: ["RESOLVED", "CANCELLED"] },
+        },
+        select: { id: true },
+      },
+    },
   });
 
-  if (!stage || stage.project.tenantId !== ctx.tenantId) {
+  if (!stage) {
     throw new Error("Etapa não encontrada.");
   }
 
-  return prisma.stage.update({
-    where: { id: stageId },
+  const progress = data.progress ?? stage.progress;
+  const blockReason = data.blockReason ?? stage.blockReason;
+  assertValidStageUpdate({
+    status: data.status,
+    progress,
+    blockReason,
+    hasOpenBlockingIssue: stage.issues.length > 0,
+  });
+
+  const updated = await prisma.stage.updateMany({
+    where: accessibleStageWhere(ctx, stageId),
     data: {
       status: data.status,
+      progress,
+      blockReason: data.status === "BLOCKED" ? (blockReason ?? null) : null,
       endDate: data.endDate ? new Date(data.endDate) : undefined,
     },
   });
+
+  if (updated.count === 0) {
+    throw new Error("Etapa não encontrada.");
+  }
+
+  const nextStage = await prisma.stage.findFirst({
+    where: { id: stageId, tenantId: ctx.tenantId },
+  });
+
+  if (!nextStage) {
+    throw new Error("Etapa não encontrada.");
+  }
+
+  return nextStage;
 }
 
 /**
  * Recalculate status of a stage based on its checklist items.
  */
-export async function recalculateStageStatus(stageId: string) {
-  const stage = await prisma.stage.findUnique({
-    where: { id: stageId },
-    include: { checklistItems: true },
+export async function recalculateStageStatus(ctx: AppContext, stageId: string) {
+  const stage = await prisma.stage.findFirst({
+    where: { id: stageId, tenantId: ctx.tenantId },
+    include: {
+      checklistItems: true,
+      issues: {
+        where: {
+          blocking: true,
+          status: { notIn: ["RESOLVED", "CANCELLED"] },
+        },
+        select: { id: true },
+      },
+    },
   });
 
   if (!stage) return;
 
   const total = stage.checklistItems.length;
   const completed = stage.checklistItems.filter((item) => item.checked).length;
+  const progress = progressFromChecklist({ total, checked: completed });
+  const hasOpenBlockingIssue = stage.issues.length > 0;
 
-  let newStatus = stage.status;
-  if (total > 0) {
-    if (completed === total) {
-      newStatus = "COMPLETED";
-    } else if (completed > 0) {
-      // If it was blocked, we keep it blocked or shift it to in_progress depending on preference
-      if (stage.status !== "BLOCKED") {
-        newStatus = "IN_PROGRESS";
-      }
-    } else {
-      if (stage.status !== "BLOCKED") {
-        newStatus = "NOT_STARTED";
-      }
-    }
-  }
+  const newStatus = hasOpenBlockingIssue ? "BLOCKED" : deriveStageStatusFromProgress(progress, stage.status);
 
-  await prisma.stage.update({
-    where: { id: stageId },
+  await prisma.stage.updateMany({
+    where: { id: stageId, tenantId: ctx.tenantId },
     data: {
       status: newStatus,
+      progress,
     },
   });
 }
@@ -93,10 +174,7 @@ export async function recalculateStageStatus(stageId: string) {
 export async function createChecklistItem(ctx: AppContext, data: { stageId: string; label: string; order: number }) {
   // Verify stage belongs to tenant
   const stage = await prisma.stage.findFirst({
-    where: {
-      id: data.stageId,
-      tenantId: ctx.tenantId,
-    },
+    where: accessibleStageWhere(ctx, data.stageId),
   });
 
   if (!stage) {
@@ -108,10 +186,11 @@ export async function createChecklistItem(ctx: AppContext, data: { stageId: stri
       label: data.label,
       order: data.order,
       stageId: data.stageId,
+      tenantId: ctx.tenantId,
     },
   });
 
-  await recalculateStageStatus(data.stageId);
+  await recalculateStageStatus(ctx, data.stageId);
   return item;
 }
 
@@ -120,28 +199,33 @@ export async function createChecklistItem(ctx: AppContext, data: { stageId: stri
  */
 export async function toggleChecklistItem(ctx: AppContext, id: string, checked: boolean) {
   // Verify checklist item belongs to tenant stage
-  const item = await prisma.stageChecklistItem.findUnique({
-    where: { id },
-    include: {
-      stage: {
-        select: {
-          tenantId: true,
-          id: true,
-        },
-      },
-    },
+  const item = await prisma.stageChecklistItem.findFirst({
+    where: accessibleChecklistItemWhere(ctx, id),
+    select: { stageId: true },
   });
 
-  if (!item || item.stage.tenantId !== ctx.tenantId) {
+  if (!item) {
     throw new Error("Item de checklist não encontrado neste escritório.");
   }
 
-  const updated = await prisma.stageChecklistItem.update({
-    where: { id },
+  const result = await prisma.stageChecklistItem.updateMany({
+    where: accessibleChecklistItemWhere(ctx, id),
     data: { checked },
   });
 
-  await recalculateStageStatus(item.stage.id);
+  if (result.count === 0) {
+    throw new Error("Item de checklist não encontrado neste escritório.");
+  }
+
+  await recalculateStageStatus(ctx, item.stageId);
+  const updated = await prisma.stageChecklistItem.findFirst({
+    where: accessibleChecklistItemWhere(ctx, id),
+  });
+
+  if (!updated) {
+    throw new Error("Item de checklist não encontrado neste escritório.");
+  }
+
   return updated;
 }
 
@@ -150,26 +234,19 @@ export async function toggleChecklistItem(ctx: AppContext, id: string, checked: 
  */
 export async function deleteChecklistItem(ctx: AppContext, id: string) {
   // Verify checklist item belongs to tenant stage
-  const item = await prisma.stageChecklistItem.findUnique({
-    where: { id },
-    include: {
-      stage: {
-        select: {
-          tenantId: true,
-          id: true,
-        },
-      },
-    },
+  const item = await prisma.stageChecklistItem.findFirst({
+    where: accessibleChecklistItemWhere(ctx, id),
+    select: { stageId: true },
   });
 
-  if (!item || item.stage.tenantId !== ctx.tenantId) {
+  if (!item) {
     throw new Error("Item de checklist não encontrado neste escritório.");
   }
 
-  const deleted = await prisma.stageChecklistItem.delete({
-    where: { id },
+  const deleted = await prisma.stageChecklistItem.deleteMany({
+    where: accessibleChecklistItemWhere(ctx, id),
   });
 
-  await recalculateStageStatus(item.stage.id);
+  await recalculateStageStatus(ctx, item.stageId);
   return deleted;
 }

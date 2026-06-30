@@ -58,8 +58,9 @@ export async function updateIssueStatusAction(id: string, status: IssueStatus): 
       return { error: { ...flattened.fieldErrors, _form: flattened.formErrors } };
     }
 
-    await updateIssueStatus(ctx, id, status);
+    const issue = await updateIssueStatus(ctx, id, status);
     revalidatePath("/dashboard/issues");
+    revalidatePath(`/dashboard/projects/${issue.projectId}`);
     return { success: true };
   } catch (e) {
     return { error: { _form: [(e as Error).message] } };

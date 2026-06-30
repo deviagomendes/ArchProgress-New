@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { createDiaryEntryAction } from "@/features/diary/actions";
+import { createDiaryEntryAction, type DiaryEntryActionResult } from "@/features/diary/actions";
 
 interface Props {
   projects: {
@@ -38,7 +38,7 @@ export function CreateDiaryEntryDialog({ projects }: Props) {
   const selectedProject = projects.find((p) => p.id === selectedProjectId);
   const stages = selectedProject?.stages ?? [];
 
-  const [state, formAction, pending] = useActionState(async (prev: any, formData: FormData) => {
+  const [state, formAction, pending] = useActionState(async (prev: DiaryEntryActionResult, formData: FormData) => {
     const res = await createDiaryEntryAction(prev, formData);
     if (res.success) {
       setOpen(false);

@@ -28,7 +28,8 @@ import type { RecentProjectRow } from "./schema";
 
 const statusOptions = [
   { value: "all", label: "Todos" },
-  { value: "ACTIVE", label: "Ativo" },
+  { value: "DRAFT", label: "Rascunho" },
+  { value: "IN_PROGRESS", label: "Em andamento" },
   { value: "COMPLETED", label: "Concluído" },
   { value: "PAUSED", label: "Pausado" },
   { value: "CANCELLED", label: "Cancelado" },

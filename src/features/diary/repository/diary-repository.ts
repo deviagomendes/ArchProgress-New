@@ -3,6 +3,23 @@ import type { AppContext } from "@/lib/tenant/app-context";
 
 import type { CreateDiaryEntryInput } from "../schemas";
 
+function accessibleProjectWhere(ctx: AppContext, projectId?: string) {
+  return {
+    ...(projectId ? { id: projectId } : {}),
+    tenantId: ctx.tenantId,
+    ...(ctx.role === "ADMIN"
+      ? {}
+      : {
+          members: {
+            some: {
+              userId: ctx.userId,
+              tenantId: ctx.tenantId,
+            },
+          },
+        }),
+  };
+}
+
 /**
  * Get diary entries for the tenant, optionally filtered by project.
  */
@@ -11,6 +28,18 @@ export async function getDiaryEntries(ctx: AppContext, projectId?: string) {
     where: {
       tenantId: ctx.tenantId,
       ...(projectId ? { projectId } : {}),
+      ...(ctx.role === "ADMIN"
+        ? {}
+        : {
+            project: {
+              members: {
+                some: {
+                  userId: ctx.userId,
+                  tenantId: ctx.tenantId,
+                },
+              },
+            },
+          }),
     },
     include: {
       project: {
@@ -32,20 +61,54 @@ export async function getDiaryEntries(ctx: AppContext, projectId?: string) {
   });
 }
 
+export async function getDiaryProjectOptions(ctx: AppContext) {
+  return prisma.project.findMany({
+    where: accessibleProjectWhere(ctx),
+    select: {
+      id: true,
+      name: true,
+      stages: {
+        select: {
+          id: true,
+          name: true,
+        },
+        orderBy: {
+          order: "asc",
+        },
+      },
+    },
+    orderBy: {
+      createdAt: "desc",
+    },
+  });
+}
+
 /**
  * Create a new diary entry, scoped to tenant and user.
  */
 export async function createDiaryEntry(ctx: AppContext, input: CreateDiaryEntryInput) {
   // Verify project belongs to tenant
   const project = await prisma.project.findFirst({
-    where: {
-      id: input.projectId,
-      tenantId: ctx.tenantId,
-    },
+    where: accessibleProjectWhere(ctx, input.projectId),
   });
 
   if (!project) {
     throw new Error("Projeto não encontrado ou não pertence a este escritório.");
+  }
+
+  if (input.stageId) {
+    const stage = await prisma.stage.findFirst({
+      where: {
+        id: input.stageId,
+        projectId: input.projectId,
+        tenantId: ctx.tenantId,
+      },
+      select: { id: true },
+    });
+
+    if (!stage) {
+      throw new Error("Etapa não encontrada neste projeto.");
+    }
   }
 
   return prisma.$transaction(async (tx) => {

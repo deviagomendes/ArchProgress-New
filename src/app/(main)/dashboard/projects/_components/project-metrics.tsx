@@ -5,7 +5,7 @@ import type { ProjectListItemDTO } from "@/features/projects/types";
 
 export function ProjectMetrics({ projects }: { projects: ProjectListItemDTO[] }) {
   const total = projects.length;
-  const active = projects.filter((p) => p.status === "ACTIVE").length;
+  const active = projects.filter((p) => p.status === "IN_PROGRESS").length;
   const averageProgress = total > 0 ? Math.round(projects.reduce((s, p) => s + p.progress, 0) / total) : 0;
   const totalClients = projects.reduce((s, p) => s + p.clientCount, 0);
 

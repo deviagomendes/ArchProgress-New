@@ -9,6 +9,8 @@ export const createStageSchema = z.object({
   name: z.string().min(2, "Nome deve ter no mínimo 2 caracteres.").max(300),
   description: z.string().max(2000).nullable().optional(),
   order: z.coerce.number().int().min(0).default(0),
+  progress: z.coerce.number().int().min(0).max(100).default(0),
+  blockReason: z.string().max(1000).nullable().optional(),
   startDate: z.string().datetime().nullable().optional(),
   endDate: z.string().datetime().nullable().optional(),
 });
@@ -20,6 +22,8 @@ export type CreateStageInput = z.infer<typeof createStageSchema>;
  */
 export const updateStageStatusSchema = z.object({
   status: z.enum(["NOT_STARTED", "IN_PROGRESS", "COMPLETED", "BLOCKED"] satisfies [StageStatus, ...StageStatus[]]),
+  progress: z.coerce.number().int().min(0).max(100).optional(),
+  blockReason: z.string().max(1000).nullable().optional(),
   // Allow endDate to be set when completing
   endDate: z.string().datetime().nullable().optional(),
 });

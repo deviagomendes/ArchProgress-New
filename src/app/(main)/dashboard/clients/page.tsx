@@ -1,6 +1,6 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getClients } from "@/features/clients/queries/get-clients";
-import { requireInternal } from "@/lib/permissions";
+import { requireInternal, requireRole } from "@/lib/permissions";
 import { resolveInternalContext } from "@/lib/tenant/resolve-context";
 
 import { ClientsTable } from "./_components/clients-table/table";
@@ -9,6 +9,7 @@ import { CreateClientForm } from "./_components/create-client-form";
 export default async function ClientsPage() {
   const ctx = await resolveInternalContext();
   requireInternal(ctx);
+  requireRole(ctx, "ADMIN");
   const clients = await getClients(ctx);
 
   return (

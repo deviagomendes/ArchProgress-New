@@ -7,7 +7,9 @@ import { AppSidebar } from "@/app/(main)/dashboard/_components/sidebar/app-sideb
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { getSession } from "@/lib/auth";
+import { requireInternal } from "@/lib/permissions";
 import { SIDEBAR_COLLAPSIBLE_VALUES, SIDEBAR_VARIANT_VALUES } from "@/lib/preferences/layout";
+import { resolveInternalContext } from "@/lib/tenant/resolve-context";
 import { cn } from "@/lib/utils";
 import { getPreference } from "@/server/server-actions";
 
@@ -22,6 +24,13 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
 
   if (!session?.user) {
     redirect("/login?callbackUrl=/dashboard/projects");
+  }
+
+  try {
+    const ctx = await resolveInternalContext();
+    requireInternal(ctx);
+  } catch {
+    redirect("/unauthorized");
   }
 
   const cookieStore = await cookies();

@@ -12,7 +12,8 @@ import { resolvePortalContext } from "@/lib/tenant/resolve-context";
 import { PortalStats } from "./_components/portal-stats";
 
 const STATUS_LABELS: Record<string, string> = {
-  ACTIVE: "Ativo",
+  DRAFT: "Rascunho",
+  IN_PROGRESS: "Em andamento",
   COMPLETED: "Concluído",
   PAUSED: "Pausado",
   CANCELLED: "Cancelado",

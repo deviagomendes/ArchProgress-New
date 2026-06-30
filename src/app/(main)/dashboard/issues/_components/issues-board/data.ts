@@ -2,21 +2,33 @@ import type { IssueSeverity, IssueStatus } from "@prisma/client";
 
 import type { BoardState, ColumnDef, Issue } from "./types";
 
+type BoardIssueRecord = {
+  id: string;
+  title: string;
+  description: string | null;
+  status: IssueStatus;
+  severity: IssueSeverity;
+  dueDate: Date | string | null;
+  project: {
+    name: string;
+  };
+};
+
 export const columns: ColumnDef[] = [
   { id: "OPEN", title: "Aberto" },
   { id: "IN_PROGRESS", title: "Em andamento" },
   { id: "RESOLVED", title: "Resolvido" },
-  { id: "CLOSED", title: "Concluído" },
+  { id: "CANCELLED", title: "Cancelado" },
 ] as const;
 
 export const columnIds = columns.map((column) => column.id) as IssueStatus[];
 
-export function buildBoard(dbIssues: any[]): BoardState {
+export function buildBoard(dbIssues: BoardIssueRecord[]): BoardState {
   const board: BoardState = {
     OPEN: [],
     IN_PROGRESS: [],
     RESOLVED: [],
-    CLOSED: [],
+    CANCELLED: [],
   };
 
   for (const issue of dbIssues) {
@@ -24,9 +36,9 @@ export function buildBoard(dbIssues: any[]): BoardState {
       id: issue.id,
       title: issue.title,
       description: issue.description ?? "",
-      status: issue.status as IssueStatus,
-      severity: issue.severity as IssueSeverity,
-      project: issue.project?.name ?? "Geral",
+      status: issue.status,
+      severity: issue.severity,
+      project: issue.project.name,
       dueDate: issue.dueDate
         ? new Date(issue.dueDate).toLocaleDateString("pt-BR", {
             day: "2-digit",
